@@ -11,7 +11,7 @@ const dot = d => d.replace(/-/g, '.'), dshort = d => `${+d.slice(5, 7)}.${+d.sli
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const shift = (d, n, unit = 'd') => { const t = new Date(d + 'T00:00'); if (unit === 'd') t.setDate(t.getDate() + n); else { const day = t.getDate(); t.setDate(1); t.setMonth(t.getMonth() + n); t.setDate(Math.min(day, new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate())); } return iso(t); };
 const meters = m => m < 1000 ? `${m}m` : `${(m / 1000).toFixed(1)}km`;
-const api = async (p, q) => { const r = await fetch(`/api/${p}?${new URLSearchParams(q)}`), j = await r.json().catch(() => ({ error: '응답을 읽지 못했습니다.' })); if (!r.ok) throw new Error(j.error); return j; };
+const api = async (p, q) => { if (window.staticApi) return staticApi(p, q); const r = await fetch(`/api/${p}?${new URLSearchParams(q)}`), j = await r.json().catch(() => ({ error: '응답을 읽지 못했습니다.' })); if (!r.ok) throw new Error(j.error); return j; };
 
 const S = { type: 'sale', mode: 'month', sort: 'price', base: null, from: null, to: null, today: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(), top: null, seq: null, apt: null };
 
@@ -40,7 +40,7 @@ async function load() {
   const q = { type: S.type, mode: S.mode, sort: S.sort }; if (S.base) q.base = S.base; if (S.mode === 'range') Object.assign(q, { from: S.from, to: S.to });
   try {
     const t = await api('top', q); if (id !== topReq) return;
-    S.top = t; S.today = t.today; S.shown = t; renderTop(); sync();
+    S.top = t; S.today = t.today; S.shown = t; if (S.mode === 'range') { S.from = t.from; S.to = t.to; } renderTop(); sync();
     if (t.list.length) select(t.list[0].seq, true); else { topLayer.clearLayers(); S.seq = null; $('#detail').innerHTML = ''; }
   } catch (e) { if (id !== topReq) return; $('#sum').textContent = ''; $('#list').innerHTML = `<li class="empty">${esc(e.message)}<br><button>다시 시도</button></li>`; $('#list button').onclick = load; }
   finally { if (id === topReq) $('#list').classList.remove('busy'); }
@@ -83,7 +83,7 @@ function openCal(mode) {
 }
 function closeCal() { $('#cal').hidden = true; $('#dateBtn').setAttribute('aria-expanded', 'false'); }
 function drawCal() {
-  const range = C.mode === 'range', narrow = innerWidth <= 600, MIN = '2012-07-01';
+  const range = C.mode === 'range', narrow = innerWidth <= 600, MIN = window.STATIC_MIN || '2012-07-01';
   const mon = (first, i, n) => {
     const y = +first.slice(0, 4), m = +first.slice(5, 7), lead = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate(); let h = '';
     for (let k = 0; k < lead; k++) h += '<i></i>';
@@ -258,5 +258,5 @@ async function sketch() {
   const stops = new Map(o.elements.filter(e => e.type === 'node' && e.tags?.highway === 'bus_stop').map(e => [`${e.lat}`, e]));
   $('#sketch').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="가온생생공인중개사사무소 약도. 세종시 다정중앙로 77 가온마을6단지 상가"><rect width="${W}" height="${H}" fill="#f1f3f7"/>${w.filter(e => e.tags?.landuse === 'residential').map(e => `<path d="${path(e)}Z" fill="#e9edf4"/>`).join('')}${w.filter(e => e.tags?.leisure === 'park').map(e => `<path d="${path(e)}Z" fill="#d9ecd6"/>`).join('')}${w.filter(e => e.tags?.amenity === 'school').map(e => `<path d="${path(e)}Z" fill="#fdf0c8"/>`).join('')}${w.filter(e => e.tags?.waterway).map(e => `<path d="${path(e)}" fill="none" stroke="#bcd9f0" stroke-width="7"/>`).join('')}${roads.map(e => `<path d="${path(e)}" fill="none" stroke="#d3d9e4" stroke-width="${roadW[e.tags.highway] + 2.5}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}${roads.map(e => `<path d="${path(e)}" fill="none" stroke="#fff" stroke-width="${roadW[e.tags.highway]}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}${w.filter(e => e.tags?.building).map(e => `<path d="${path(e)}Z" fill="#cdd5e3"/>`).join('')}${[...stops.values()].map(e => `<g transform="translate(${X(e)} ${Y(e)})"><circle r="8" fill="#1d3f8a" stroke="#fff" stroke-width="1.500"/><text y="3.500" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">B</text></g>`).join('')}${lab}<g transform="translate(${W / 2} ${H / 2 + 20})"><path d="M0 0-9-13H9z" fill="#d3121f"/><rect x="-92" y="-57" width="184" height="45" rx="10" fill="#d3121f"/><text y="-38" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">가온생생부동산</text><text y="-21" text-anchor="middle" font-size="11.500" fill="#fff">가온마을6단지 상가 1층</text><circle r="4" fill="#d3121f" stroke="#fff" stroke-width="2"/></g><g font-size="11.500" fill="#5a6579"><circle cx="${W - 92}" cy="${H - 18}" r="7" fill="#1d3f8a"/><text x="${W - 92}" y="${H - 14.5}" text-anchor="middle" font-size="8.500" font-weight="700" fill="#fff">B</text><text x="${W - 80}" y="${H - 14}">버스정류장</text></g></svg>`;
 }
-$('#src').innerHTML = '실거래가·건축물대장: 국토교통부 (공공데이터포털) · 상가: 소상공인시장진흥공단 · 시설 위치와 지도: © OpenStreetMap contributors<br>매매·전월세는 계약 후 30일 이내에 신고되므로 최근 거래는 뒤늦게 추가될 수 있습니다. 순위는 단지별 최고 거래 1건을 기준으로 하며 평당가는 전용면적 3.3㎡당 금액입니다. 참고용 자료로 법적 효력이 없습니다.';
+$('#src').innerHTML = (window.STATIC_NOTE || '') + '실거래가·건축물대장: 국토교통부 (공공데이터포털) · 상가: 소상공인시장진흥공단 · 시설 위치와 지도: © OpenStreetMap contributors<br>매매·전월세는 계약 후 30일 이내에 신고되므로 최근 거래는 뒤늦게 추가될 수 있습니다. 순위는 단지별 최고 거래 1건을 기준으로 하며 평당가는 전용면적 3.3㎡당 금액입니다. 참고용 자료로 법적 효력이 없습니다.';
 load(); sketch().catch(() => { $('.sketch').hidden = true; });

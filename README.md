@@ -22,11 +22,11 @@
 
 기본 실거래 자료(`data/seed`) 갱신: `node scripts/make-seed.js`
 
-## 웹사이트로 배포 (Render)
+## 공개 웹페이지 (GitHub Pages)
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/shl0202/sejong-apt-top10)
+https://shl0202.github.io/sejong-apt-top10/
 
-배포 화면에서 `DATA_GO_KR_KEY`에 인증키를 입력합니다. 키는 GitHub에 올리지 마세요.
+서버와 API 키 없이 열리도록 최근 3년 자료를 `docs/`에 미리 담아 둔 버전입니다. 자료는 자동으로 갱신되지 않으며, `공개페이지_업데이트.bat`을 실행하면 최신 자료로 다시 만들어 올립니다.
 
 ## 출처
 
