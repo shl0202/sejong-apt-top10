@@ -93,6 +93,7 @@ footer{background:var(--brand);color:#fff;padding:64px 0 34px}
 .call{display:block;width:fit-content;font-size:clamp(36px,5.6vw,72px);font-weight:800;letter-spacing:-.04em;text-decoration:none;margin:20px 0 12px;line-height:1.1;white-space:nowrap}
 address{font-style:normal;font-size:17px;font-weight:600}.deal{opacity:.88;margin-top:4px}.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}.links a{padding:11px 18px;border:1px solid #ffffff80;border-radius:var(--r);text-decoration:none;font-weight:600}.links a:hover{border-color:#fff;background:#ffffff1f}.links .place{background:#fff;border-color:#fff;color:var(--ink)}.links .place:hover{background:var(--gold);border-color:var(--gold)}
 .front img{display:block;width:100%;height:auto;aspect-ratio:720/440;object-fit:cover;border-radius:var(--r)}.sketch svg{display:block;width:100%;height:auto;border-radius:var(--r)}.office figcaption{font-weight:700;font-size:18px;margin-bottom:12px}
+.sketch a{display:block;text-decoration:none}.sketch figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.sketch figcaption span{font-size:15px;color:var(--gold);text-decoration:underline;text-underline-offset:4px}.sketch a:hover svg{outline:2px solid var(--gold)}
 .src{font-size:13px;opacity:.88;margin-top:40px;line-height:1.7}
 @media(max-width:1180px){#scope,.picks{margin-left:0}}
 @media(max-width:1080px){.infra,.two{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:repeat(2,minmax(0,1fr))}.side{position:static}}
@@ -120,3 +121,4 @@ body.printing{width:718px;background:#fff;font-size:12.5px;-webkit-print-color-a
 .printing :is(tr,.bars,.keys div,.figs div,.chart,.groups section,.three>div,.keep,.who,figure){break-inside:avoid}
 .printing footer{background:none;color:var(--ink);margin-top:12px;padding:16px 0 0;border-top:2px solid var(--ink);break-inside:avoid}.printing .office{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.printing .who{flex-direction:row;align-items:center;gap:22px}.printing .face{width:120px}.printing .sketch svg{border:1px solid var(--line)}.printing .office figcaption{font-size:14px;margin-bottom:8px}.printing .call{color:var(--brand);font-size:27px;margin:8px 0 4px}.printing .brand h2{font-size:19px}.printing .brand{gap:18px}.printing .brand img{height:56px}.printing address{font-size:13px}.printing .src{margin-top:12px;font-size:10px}
 .printing :is(.pr b,.sum b,.ad em,.no,td,.v){font-variant-numeric:normal}
+.printing .sketch figcaption span{display:none}

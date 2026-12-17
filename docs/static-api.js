@@ -2,7 +2,7 @@
 window.STATIC_MIN = '2024-01-01';
 window.STATIC_NOTE = '자료 기준일: 2026.12.17 · ';
 window.staticApi = (() => {
-  const V = 'mxrjrdl2', TODAY = '2026-12-17', TYPES = ['sale', 'jeonse', 'wolse'], memo = {};
+  const V = 'mxrjvrdo', TODAY = '2026-12-17', TYPES = ['sale', 'jeonse', 'wolse'], memo = {};
   const get = f => memo[f] ??= fetch('api/' + f + '.json?' + V).then(r => { if (!r.ok) throw new Error('자료를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'); return r.json(); }).catch(e => { delete memo[f]; throw e; });
   const apts = get('apts'); let commerce;
   const range = async (from, to) => { const A = await apts, ms = core.monthsBetween(from < STATIC_MIN ? STATIC_MIN : from, to);
