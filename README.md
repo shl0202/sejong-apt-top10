@@ -20,6 +20,14 @@
 
 상가·시설 데이터 갱신: `node scripts/update-data.js`
 
+기본 실거래 자료(`data/seed`) 갱신: `node scripts/make-seed.js`
+
+## 웹사이트로 배포 (Render)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/shl0202/sejong-apt-top10)
+
+배포 화면에서 `DATA_GO_KR_KEY`에 인증키를 입력합니다. 키는 GitHub에 올리지 마세요.
+
 ## 출처
 
 - 실거래가, 건축물대장: 국토교통부 (공공데이터포털)

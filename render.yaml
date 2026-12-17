@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: sejong-apt-top10
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: "true"
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: DATA_GO_KR_KEY
+        sync: false

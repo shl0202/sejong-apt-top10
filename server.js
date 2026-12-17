@@ -1,9 +1,9 @@
 // 세종시 아파트 TOP10 - 서버 (외부 패키지 없이 Node.js 20.12 이상에서 실행)
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const ROOT = __dirname;
 try { process.loadEnvFile(path.join(ROOT, '.env')); } catch {}
 const KEY = process.env.DATA_GO_KR_KEY, PORT = +process.env.PORT || 3600;
-if (!KEY) { console.error('.env 파일에 DATA_GO_KR_KEY 가 없습니다.'); process.exit(1); }
+if (!KEY) { console.error('DATA_GO_KR_KEY 가 없습니다. .env 파일이나 서버 환경변수에 넣어 주세요.'); process.exit(1); }
 const API = 'https://apis.data.go.kr', LAWD = '36110';
 const HOUR = 36e5, DAY = 24 * HOUR, HISTORY_MONTHS = 36;
 const CACHE = path.join(ROOT, 'cache');
@@ -60,11 +60,13 @@ const inflight = new Map();
 function cached(key, ttl, load) {
   if (inflight.has(key)) return inflight.get(key);
   const f = path.join(CACHE, key + '.json');
-  let old; try { old = readJson(f); } catch {}
+  let old; try { old = readJson(f); } catch { try { old = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data/seed', key + '.json.gz')))); } catch {} }
   if (old && Date.now() - old.at < ttl) return Promise.resolve(old.data);
   const p = load().then(data => { fs.writeFileSync(f, JSON.stringify({ at: Date.now(), data })); return data; })
     .catch(e => { if (old) return old.data; throw e; }).finally(() => inflight.delete(key));
-  inflight.set(key, p); return p;
+  inflight.set(key, p);
+  // 갱신이 오래 걸리면 이전 자료를 먼저 보여주고 갱신은 뒤에서 계속한다
+  return old ? Promise.race([p, new Promise(res => setTimeout(res, 12000, old.data))]) : p;
 }
 
 /* ───────── 정적 데이터 (상가·시설) ───────── */
