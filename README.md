@@ -35,3 +35,9 @@ https://shl0202.github.io/sejong-apt-top10/
 - 지도와 시설 위치(`data/osm.json`, `data/office-area.json`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL
 
 참고용 자료이며 법적 효력이 없습니다.
+
+## 동별·단지별 보기와 인쇄
+
+- **전체 / 동별 / 단지별** 버튼으로 순위 범위를 좁힙니다. 단지별은 그 단지의 거래를 한 건씩 보여 줍니다.
+- **인쇄**는 A4 세로 화면으로 바꿔 인쇄 창을 엽니다.
+- **PDF 다운로드**는 파일을 바로 저장합니다. 파일을 만들 수 없는 기기에서는 인쇄 창의 "PDF로 저장"을 안내합니다.

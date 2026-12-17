@@ -38,7 +38,9 @@ return function commerce(y, x, radius) {
 
 async function top(q, { today, range, apt, min = '2012-07-01' }) {
   const type = ['sale', 'jeonse', 'wolse'].includes(q.type) ? q.type : 'sale';
-  const sort = ['price', 'unit', 'count'].includes(q.sort) ? q.sort : 'price';
+  const sort = ['price', 'unit', 'count'].includes(q.sort) && !(q.apt && q.sort === 'count') ? q.sort : 'price';
+  // 동(읍·면 포함) 또는 단지로 좁히기. 단지를 고르면 그 단지의 거래 한 건 한 건을 순위로 매긴다
+  const pick = d => q.apt ? d.seq === q.apt : !q.dong || apt(d.seq).umd.split(' ')[0] === q.dong;
   const valid = d => /^\d{4}-\d\d-\d\d$/.test(d || '') && !isNaN(Date.parse(d)) && d >= min;
   let base = valid(q.base) && q.base <= today ? q.base : today, from, to, note = null;
   if (q.mode === 'range') {
@@ -48,15 +50,15 @@ async function top(q, { today, range, apt, min = '2012-07-01' }) {
     if (monthsBetween(from, to).length > 61) throw new ApiError('기간은 최대 5년까지 선택할 수 있습니다.', '400');
   } else if (q.mode === 'day') {
     if (!q.base) { // 신고 지연(계약 후 30일) 때문에 오늘 거래가 없으면 가장 최근 거래일로
-      const recent = (await range(addDays(today, -45), today)).filter(d => d.type === type);
+      const recent = (await range(addDays(today, -45), today)).filter(d => d.type === type && pick(d));
       const last = recent.reduce((m, d) => d.date > m ? d.date : m, ''); if (last && last !== today) { base = last; note = '오늘 계약분은 아직 신고되지 않아 가장 최근 거래일을 보여드립니다.'; }
     }
     from = to = base;
   } else if (q.mode === 'week') { to = base; from = addDays(base, -6); }
   else { to = base; from = addDays(addMonths(base, -1), 1); }
-  const deals = (await range(from, to)).filter(d => d.type === type && d.price > 0);
+  const deals = (await range(from, to)).filter(d => d.type === type && d.price > 0 && pick(d));
   const val = { price: d => d.price, unit: d => d.price / d.area, count: d => d.price }[sort];
-  const list = [...groupBy(deals, d => d.seq)].map(([seq, ds]) => {
+  const list = (q.apt ? deals.map(d => [d.seq, [d]]) : [...groupBy(deals, d => d.seq)]).map(([seq, ds]) => {
     const best = ds.reduce((m, d) => val(d) > val(m) || (val(d) === val(m) && (d.deposit || 0) > (m.deposit || 0)) ? d : m);
     return { seq, count: ds.length, best, rank: sort === 'count' ? ds.length : val(best) };
   }).sort((a, b) => b.rank - a.rank || (b.best.deposit || 0) - (a.best.deposit || 0) || b.best.price - a.best.price).slice(0, 10).map(r => {

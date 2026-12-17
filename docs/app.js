@@ -13,7 +13,7 @@ const shift = (d, n, unit = 'd') => { const t = new Date(d + 'T00:00'); if (unit
 const meters = m => m < 1000 ? `${m}m` : `${(m / 1000).toFixed(1)}km`;
 const api = async (p, q) => { if (window.staticApi) return staticApi(p, q); const r = await fetch(`/api/${p}?${new URLSearchParams(q)}`), j = await r.json().catch(() => ({ error: '응답을 읽지 못했습니다.' })); if (!r.ok) throw new Error(j.error); return j; };
 
-const S = { type: 'sale', mode: 'month', sort: 'price', base: null, from: null, to: null, today: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(), top: null, seq: null, apt: null };
+const S = { type: 'sale', mode: 'month', sort: 'price', base: null, from: null, to: null, today: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(), top: null, seq: null, apt: null, scope: 'all', dong: '', pick: '' };
 
 /* 지도 */
 const tiles = m => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
@@ -23,13 +23,15 @@ const map = mk('map', { scrollWheelZoom: true }).setView([36.495, 127.265], 13);
 const topLayer = L.layerGroup().addTo(map);
 function drawTop(fly) {
   topLayer.clearLayers(); let cur;
-  S.top.list.forEach((a, i) => {
+  // 단지를 골랐을 때는 거래가 여러 건이어도 핀은 하나, 거래가 없어도 위치는 표시
+  const one = S.pick && DIR.find(a => a.seq === S.pick), items = one ? [S.top.list[0] || one] : S.top.list;
+  items.forEach((a, i) => {
     if (a.lat == null) return; const on = a.seq === S.seq;
-    const m = L.marker([a.lat, a.lon], { icon: pin(i + 1, on ? 'on' : '', on ? 40 : 28), zIndexOffset: on ? 1000 : 0, title: a.name, alt: `${i + 1}위 ${a.name}` }).addTo(topLayer);
-    m.bindPopup(`<b>${esc(a.name)}</b><br>${esc(a.umd)}${a.exact ? '' : ' (대략적 위치)'}<br>${TYPE[S.type]} ${price(a.best)}`, { offset: [0, on ? -12 : -6] });
+    const m = L.marker([a.lat, a.lon], { icon: pin(one ? '집' : i + 1, on ? 'on' : '', on ? 40 : 28), zIndexOffset: on ? 1000 : 0, title: a.name, alt: one ? a.name : `${i + 1}위 ${a.name}` }).addTo(topLayer);
+    m.bindPopup(`<b>${esc(a.name)}</b><br>${esc(a.umd)}${a.exact ? '' : ' (대략적 위치)'}${a.best ? `<br>${TYPE[S.type]} ${price(a.best)}` : ''}`, { offset: [0, on ? -12 : -6] });
     m.on('click', () => select(a.seq)); if (on) cur = { m, a };
   });
-  if (cur && fly) { map.setView([cur.a.lat, cur.a.lon], 15); cur.m.openPopup(); }
+  if (cur && fly) { map.invalidateSize({ animate: false, pan: false }); map.setView([cur.a.lat, cur.a.lon], 15, { animate: false }); cur.m.openPopup(); }
 }
 
 /* TOP10 */
@@ -37,30 +39,54 @@ let topReq = 0;
 async function load() {
   const id = ++topReq; sync(); $('#list').classList.add('busy');
   if (!S.top) $('#sum').textContent = '실거래 자료를 불러오는 중입니다. 첫 실행은 조금 걸릴 수 있어요.';
-  const q = { type: S.type, mode: S.mode, sort: S.sort }; if (S.base) q.base = S.base; if (S.mode === 'range') Object.assign(q, { from: S.from, to: S.to });
+  const q = { type: S.type, mode: S.mode, sort: S.sort }; if (S.pick) q.apt = S.pick; else if (S.dong) q.dong = S.dong; if (S.base) q.base = S.base; if (S.mode === 'range') Object.assign(q, { from: S.from, to: S.to });
   try {
     const t = await api('top', q); if (id !== topReq) return;
     S.top = t; S.today = t.today; S.shown = t; if (S.mode === 'range') { S.from = t.from; S.to = t.to; } renderTop(); sync();
-    if (t.list.length) select(t.list[0].seq, true); else { topLayer.clearLayers(); S.seq = null; $('#detail').innerHTML = ''; }
+    if (S.pick) select(S.pick, true); else if (t.list.length) select(t.list[0].seq, true); else { topLayer.clearLayers(); S.seq = null; $('#detail').innerHTML = ''; }
   } catch (e) { if (id !== topReq) return; $('#sum').textContent = ''; $('#list').innerHTML = `<li class="empty">${esc(e.message)}<br><button>다시 시도</button></li>`; $('#list button').onclick = load; }
   finally { if (id === topReq) $('#list').classList.remove('busy'); }
 }
 function renderTop() {
   const t = S.top, w = t.type === 'wolse';
-  $('#sum').innerHTML = t.total ? `${TYPE[t.type]} <b>${nf(t.total)}건</b>, ${nf(t.complexes)}개 단지 · 중위 ${w ? '월세' : '가격'} <b>${won(t.median)}</b>${w ? '' : ` · 평당 <b>${nf(t.medianUnit)}만</b>`}${t.note ? `<span class="note">${esc(t.note)}</span>` : ''}` : '';
-  $('#list').innerHTML = t.list.length ? t.list.map((a, i) => `<li><button data-seq="${esc(a.seq)}"><span class="no">${i + 1}</span><span style="min-width:0"><span class="nm" style="display:block" title="${esc(a.name)}">${esc(a.name)}</span><span class="meta" style="display:block">${esc(a.umd)} · <span class="hide-s">${a.built || '-'}년 · 전용 </span>${a.best.area.toFixed(0)}㎡ ${a.best.floor}층 · ${dshort(a.best.date)} 계약</span></span><span class="pr"><b>${price(a.best)}</b><small>${t.sort === 'count' ? `거래 ${a.count}건` : w ? `거래 ${a.count}건` : `평당 ${nf(a.unit)}만 · ${a.count}건`}</small></span></button></li>`).join('')
+  $('#sum').innerHTML = t.total ? `${TYPE[t.type]} <b>${nf(t.total)}건</b>${S.pick ? '' : `, ${nf(t.complexes)}개 단지`} · 중위 ${w ? '월세' : '가격'} <b>${won(t.median)}</b>${w ? '' : ` · 평당 <b>${nf(t.medianUnit)}만</b>`}${t.note ? `<span class="note">${esc(t.note)}</span>` : ''}` : '';
+  $('#list').innerHTML = t.list.length ? t.list.map((a, i) => `<li><button data-seq="${esc(a.seq)}"><span class="no">${i + 1}</span><span style="min-width:0"><span class="nm" style="display:block" title="${esc(a.name)}">${S.pick ? `전용 ${a.best.area.toFixed(0)}㎡ ${a.best.floor}층` : esc(a.name)}</span><span class="meta" style="display:block">${S.pick ? `${dot(a.best.date)} 계약` : `${esc(a.umd)} · <span class="hide-s">${a.built || '-'}년 · 전용 </span>${a.best.area.toFixed(0)}㎡ ${a.best.floor}층 · ${dshort(a.best.date)} 계약`}</span></span><span class="pr"><b>${price(a.best)}</b><small>${S.pick ? (w ? `${a.best.date.slice(0, 4)}년` : `평당 ${nf(a.unit)}만`) : t.sort === 'count' || w ? `거래 ${a.count}건` : `평당 ${nf(a.unit)}만 · ${a.count}건`}</small></span></button></li>`).join('')
     : `<li class="empty">이 기간에 신고된 ${TYPE[t.type]} 거래가 없습니다.<br><button>최근 한 달 보기</button></li>`;
   $$('#list [data-seq]').forEach(b => b.onclick = () => select(b.dataset.seq));
   if (!t.list.length) $('#list button').onclick = () => { S.mode = 'month'; S.base = null; load(); };
 }
 function sync() {
   for (const k of ['type', 'mode', 'sort']) $$(`#${k} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S[k]));
-  $('#sort [data-v=unit]').hidden = S.type === 'wolse';
+  $('#sort [data-v=unit]').hidden = S.type === 'wolse'; $('#sort [data-v=count]').hidden = !!S.pick;
   const t = S.shown?.mode === S.mode ? S.shown : null, f = S.mode === 'range' ? S.from : t?.from, to = S.mode === 'range' ? S.to : t?.to;
   $('#dateBtn').textContent = !f ? '불러오는 중' : f === to ? `${dot(f)} (${wd(f)})` : `${dot(f)} ~ ${dot(to)}`;
   $('#next').disabled = !to || to >= S.today; $('#prev').disabled = !f;
 }
 $('#type').onclick = e => { const v = e.target.dataset.v; if (!v || v === S.type) return; S.type = v; if (v === 'wolse' && S.sort === 'unit') S.sort = 'price'; load(); };
+/* 동별·단지별 선택 */
+let DIR = [];
+const dongOf = a => a.umd.split(' ')[0], ko = (a, b) => a.localeCompare(b, 'ko', { numeric: true });
+function drawScope() {
+  $$('#scope button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.scope));
+  const c = new Map(); DIR.forEach(a => c.set(dongOf(a), (c.get(dongOf(a)) || 0) + 1));
+  const chip = (v, t, on, n) => `<button data-v="${esc(v)}" aria-pressed="${on}">${esc(t)}${n ? ` <i>${n}</i>` : ''}</button>`;
+  $('#dongs').hidden = S.scope === 'all'; $('#danjis').hidden = S.scope !== 'apt';
+  $('#dongs').innerHTML = [...c].sort((a, b) => ko(a[0], b[0])).map(([k, n]) => chip(k, k, k === S.dong, n)).join('');
+  $('#danjis').innerHTML = DIR.filter(a => dongOf(a) === S.dong).sort((a, b) => ko(a.name, b.name)).map(a => chip(a.seq, a.name, a.seq === S.pick)).join('');
+}
+const firstApt = d => DIR.filter(a => dongOf(a) === d).sort((a, b) => ko(a.name, b.name))[0]?.seq || '';
+function go() { if (S.pick && S.sort === 'count') S.sort = 'price'; drawScope(); load(); }
+$('#scope').onclick = e => {
+  const v = e.target.dataset.v; if (!v || v === S.scope || !DIR.length) return;
+  const cur = DIR.find(a => a.seq === S.seq); S.scope = v; // 보고 있던 단지를 기준으로 시작
+  S.dong = v === 'all' ? '' : S.dong || (cur ? dongOf(cur) : '다정동');
+  S.pick = v !== 'apt' ? '' : cur && dongOf(cur) === S.dong ? cur.seq : firstApt(S.dong);
+  go();
+};
+$('#dongs').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.dong = b.dataset.v; S.pick = S.scope === 'apt' ? firstApt(S.dong) : ''; go(); };
+$('#danjis').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.pick = b.dataset.v; go(); };
+api('apts', {}).then(l => { DIR = l; drawScope(); }).catch(() => { $('#scope').hidden = true; });
+
 $('#sort').onclick = e => { const v = e.target.dataset.v; if (v && v !== S.sort) { S.sort = v; load(); } };
 $('#mode').onclick = e => {
   const v = e.target.dataset.v; if (!v) return;
@@ -117,7 +143,7 @@ document.addEventListener('pointermove', e => { const h = e.target.closest?.('[d
 let aptReq = 0, imap, cmap;
 async function select(seq, fresh) {
   if (seq === S.seq && !fresh && S.apt) return; S.seq = seq; const id = ++aptReq;
-  $$('#list [data-seq]').forEach(b => b.setAttribute('aria-current', b.dataset.seq === seq)); drawTop(true);
+  $$('#list [data-seq]').forEach(b => b.setAttribute('aria-current', !S.pick && b.dataset.seq === seq)); drawTop(true);
   const D = $('#detail'); D.firstElementChild ? D.classList.add('busy') : D.innerHTML = '<p class="empty">단지 정보를 불러오는 중입니다.</p>';
   try { const a = await api('apt', { seq }); if (id !== aptReq) return; S.apt = a; renderApt(); }
   catch (e) { if (id === aptReq) { D.innerHTML = `<p class="empty">${esc(e.message)}<br><button>다시 시도</button></p>`; $('button', D).onclick = () => select(seq, true); } }
@@ -149,9 +175,9 @@ function renderApt() {
   const fig = (k, v, s) => v ? `<div><span>${k}</span><b>${v}</b><small>${s || ''}</small></div>` : '';
   const com = a.ledger?.community || [], play = com.filter(c => !['관리사무소', '경비실', '방재실', '지하주차장', '재활용·폐기물', '단지 내 상가'].includes(c.name)), etc = com.filter(c => !play.includes(c));
   const tag = c => `<li>${c.name}${c.area ? `<small>${nf(c.area)}㎡</small>` : ''}</li>`;
-  const [ls, lj, lw] = ['sale', 'jeonse', 'wolse'].map(last), rank = S.top.list.findIndex(x => x.seq === a.seq) + 1;
+  const [ls, lj, lw] = ['sale', 'jeonse', 'wolse'].map(last), rank = S.pick ? 0 : S.top.list.findIndex(x => x.seq === a.seq) + 1;
   $('#detail').innerHTML = `
-  <div class="dhead"><div><p class="mute">${esc(a.umd)}${rank ? ` · ${TYPE[S.type]} ${rank}위` : ''}</p><h2>${esc(a.name)}</h2></div><nav><a href="#info">단지 정보</a><a href="#price">시세</a><a href="#infra">생활 인프라</a><a href="#biz">상권</a></nav></div>
+  <div class="dhead"><div><p class="mute">${esc(a.umd)}${rank ? ` · ${S.dong ? '동 안에서 ' : ''}${TYPE[S.type]} ${rank}위` : ''}</p><h2>${esc(a.name)}</h2></div><nav><a href="#info">단지 정보</a><a href="#price">시세</a><a href="#infra">생활 인프라</a><a href="#biz">상권</a></nav></div>
   <section class="sec" id="info"><header><h2>단지 정보</h2><p>국토교통부 건축물대장 기준</p></header>
     <div class="two"><div>${facts(a)}</div><div>
       <h3>커뮤니티 시설</h3>${play.length ? `<ul class="tags">${play.map(tag).join('')}</ul>` : '<p class="mute">건축물대장에 따로 기재된 커뮤니티 시설이 없습니다.</p>'}
@@ -163,7 +189,7 @@ function renderApt() {
     <div class="figs">${fig('최근 매매', ls && won(ls.price), ls && `${dot(ls.date)} · ${ls.area.toFixed(0)}㎡`)}${fig('3년 최고가', hi && won(hi.price), hi && `${dot(hi.date)} · ${hi.area.toFixed(0)}㎡`)}${fig('최근 전세', lj && won(lj.price), lj && `${dot(lj.date)} · ${lj.area.toFixed(0)}㎡`)}${fig('최근 월세', lw && price(lw), lw && `${dot(lw.date)} · ${lw.area.toFixed(0)}㎡`)}${fig('평당 매매가', st.unit && nf(st.unit) + '만', st.umdUnit && `${esc(a.umd)} 중위 ${nf(st.umdUnit)}만`)}${fig('전세가율', st.ratio && (st.ratio.v * 100).toFixed(0) + '%', st.ratio && `${st.ratio.area}㎡, 최근 1년 중위값`)}${fig('1년 거래량', nf(st.sale + st.jeonse + st.wolse) + '건', `매매 ${st.sale} · 전세 ${st.jeonse} · 월세 ${st.wolse}`)}</div>
     <div class="ctrl"><div class="seg small" id="ctype">${Object.entries(TYPE).map(([k, v]) => `<button data-v="${k}">${v}</button>`).join('')}</div><select id="carea" aria-label="전용면적"></select></div>
     <div class="two"><div><h3 id="ctitle"></h3><div class="chart" id="chart"></div></div><div><h3>거래 내역</h3><div class="scroll" id="deals"></div></div></div></section>
-  <section class="sec" id="infra"><header><h2>생활 인프라</h2><p>직선거리 기준, 도보 시간은 추정치. 항목을 누르면 지도에 표시됩니다.</p></header>${a.infra.length ? '<div class="infra"><div class="groups"></div><div class="side"><div class="m" id="imap"></div><ol></ol></div></div>' : '<p class="mute">이 단지의 위치를 확인하지 못했습니다.</p>'}</section>
+  <section class="sec" id="infra"><header><h2>생활 인프라</h2><p>직선거리 기준, 도보 시간은 추정치<span class="noprint">. 항목을 누르면 지도에 표시됩니다.</span></p></header>${a.infra.length ? '<div class="infra"><div class="groups"></div><div class="side"><div class="m" id="imap"></div><ol></ol></div></div>' : '<p class="mute">이 단지의 위치를 확인하지 못했습니다.</p>'}</section>
   <section class="sec" id="biz"></section>`;
   priceUI(a); if (a.infra.length) { infraUI(a); bizUI(a, 500); } else $('#biz').remove();
 }
@@ -235,7 +261,7 @@ async function bizUI(a, r) {
   <h3 class="gap">생활밀착 업종</h3><div class="keys">${c.key.map(k => `<div class="${k.count ? '' : 'zero'}"><span>${k.name}</span><b>${nf(k.count)}</b><small>${k.near ? `${esc(k.near.n)} ${meters(k.near.d)}` : '반경 안에 없음'}</small></div>`).join('')}</div>
   <div class="three gap"><div><h3>많은 업종 12</h3>${bars(cnt(c.small))}</div><div><h3>음식 업종 구성</h3>${c.food.length ? bars(cnt(c.food.map(f => ({ ...f, name: f.name === '비알코올' ? '카페·음료' : f.name === '기타 간이' ? '분식·제과·간이' : f.name })))) : '<p class="mute">음식점이 없습니다.</p>'}<h3 class="gap">층별 점포<small>층 정보가 있는 ${nf(c.floorKnown)}곳</small></h3>${bars(cnt(c.floors))}</div><div><h3>읍면동 상권 규모<small>상위 10</small></h3>${bars(c.dong.list.map(x => ({ name: x.name, v: x.count, me: x.name === c.dong.name, tip: `${nf(x.count)}곳|${x.name}` })))}</div></div>
   <div class="three gap"><div><h3>점포가 많은 건물</h3><table><tbody>${c.buildings.map(b => `<tr><td><b>${esc(b.name)}</b><br><span class="mute">${esc(b.ra)} · ${meters(b.d)}</span></td><td class="r b">${nf(b.count)}곳</td></tr>`).join('') || '<tr><td class="mute">건물명 정보 없음</td></tr>'}</tbody></table></div><div><h3>점포가 많은 거리</h3>${bars(cnt(c.streets))}</div><div><h3>주요 브랜드</h3>${c.brands.length ? `<ul class="tags">${c.brands.map(b => `<li>${b.name}<small>${b.count > 1 ? `${b.count}곳, ` : ''}${meters(b.d)}</small></li>`).join('')}</ul>` : '<p class="mute">반경 안에 확인된 주요 브랜드가 없습니다.</p>'}</div></div>
-  <h3 class="gap">점포 찾기</h3><div class="ctrl"><input type="search" id="sq" placeholder="상호·업종·건물 검색" aria-label="점포 검색"><select id="sc" aria-label="업종"><option value="">전체 업종</option>${c.large.map(x => `<option>${esc(x.name)}</option>`).join('')}</select></div><div class="scroll" id="slist"></div>` : '<p class="empty">반경 안에 등록된 점포가 없습니다. 반경을 넓혀 보세요.</p>'}`;
+  <h3 class="gap noprint">점포 찾기</h3><div class="ctrl"><input type="search" id="sq" placeholder="상호·업종·건물 검색" aria-label="점포 검색"><select id="sc" aria-label="업종"><option value="">전체 업종</option>${c.large.map(x => `<option>${esc(x.name)}</option>`).join('')}</select></div><div class="scroll" id="slist"></div>` : '<p class="empty">반경 안에 등록된 점포가 없습니다. 반경을 넓혀 보세요.</p>'}`;
   $('#crad').onclick = e => { if (e.target.dataset.v) bizUI(a, +e.target.dataset.v); }; cmap?.remove(); cmap = null; if (!c.total) return;
   cmap = mk('cmap', { preferCanvas: true }); cmap.fitBounds(L.latLng(a.lat, a.lon).toBounds(r * 2), { padding: [6, 6] }); L.circle([a.lat, a.lon], { radius: r, color: '#14203a', weight: 1.5, fill: false, interactive: false }).addTo(cmap); const lay = L.layerGroup().addTo(cmap);
   const dots = f => { lay.clearLayers(); const g = new Map(); c.stores.filter(s => !f || s[1] === f).forEach(s => { const k = `${s[6]},${s[7]}`; (g.get(k) || g.set(k, []).get(k)).push(s); }); // 같은 건물의 점포는 한 원으로, 면적을 점포 수에 비례
@@ -245,6 +271,75 @@ async function bizUI(a, r) {
     $('#slist').innerHTML = m.length ? `<table><thead><tr><th>상호</th><th>업종</th><th class="hide-s">주소</th><th class="r hide-s">층</th><th class="r">거리</th></tr></thead><tbody>${m.slice(0, lim).map(s => `<tr><td><b>${esc(s[0])}</b></td><td>${esc(s[2])}</td><td class="hide-s mute">${esc(s[3])}</td><td class="r hide-s">${esc(s[4] || '-')}</td><td class="r">${meters(s[5])}</td></tr>`).join('')}</tbody></table>${m.length > lim ? `<button class="more">더 보기 (${nf(m.length - lim)}곳)</button>` : ''}` : '<p class="mute">조건에 맞는 점포가 없습니다.</p>'; const b = $('#slist .more'); if (b) b.onclick = () => { lim += 30; list(); }; };
   $('#sq').oninput = $('#sc').onchange = () => { lim = 10; list(); }; list();
 }
+
+/* 인쇄·PDF: 용지 폭에 맞춘 화면으로 바꾼 뒤 지도를 다시 그리고 인쇄 창을 연다 */
+const maps = () => [map, imap, cmap].filter(Boolean);
+let views = null;
+function printOn() {
+  if (views) return; closeCal(); hideTip();
+  views = maps().map(m => [m, m.getBounds(), m.getCenter(), m.getZoom()]);
+  const t = S.shown, sort = $('#sort [aria-pressed=true]')?.textContent || '', pk = DIR.find(a => a.seq === S.pick);
+  $('#pmeta').textContent = [pk ? pk.name : S.dong || '세종시 전체', TYPE[S.type], t ? (t.from === t.to ? dot(t.from) : `${dot(t.from)} ~ ${dot(t.to)}`) : '', sort, `출력일 ${dot(iso(new Date()))}`].filter(Boolean).join(' · ');
+  document.body.classList.add('printing'); $$('img[loading]').forEach(i => i.loading = 'eager');
+  views.forEach(([m, b, c, z]) => { m.invalidateSize({ animate: false, pan: false }); if (m === map) m.setView(c, z, { animate: false }); else m.fitBounds(b, { animate: false }); });
+}
+function printOff() { if (!views) return; document.body.classList.remove('printing'); views.forEach(([m, , c, z]) => { m.invalidateSize({ animate: false, pan: false }); m.setView(c, z, { animate: false }); }); views = null; }
+async function ready() { // 지도 그림과 사진을 최대 4초 기다림
+  const ok = () => maps().every(m => !$$('.leaflet-tile:not(.leaflet-tile-loaded)', m.getContainer()).length) && $$('footer img').every(i => i.complete);
+  for (let i = 0; i < 40 && (i < 4 || !ok()); i++) await new Promise(r => setTimeout(r, 100));
+}
+async function doPrint(title) {
+  const old = document.title, top = scrollY; document.title = title; printOn(); await ready();
+  try { print(); } finally { setTimeout(() => { printOff(); document.title = old; scrollTo({ top, behavior: 'instant' }); }, 300); }
+}
+/* PDF 파일을 바로 만들어 내려받기: 용지 화면을 쪽마다 그림으로 찍어 A4에 담는다 */
+const script = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => no(new Error(src)); document.head.append(e); });
+const PW = 718, PH = 1039; // 본문 190x275mm
+function cuts() {
+  const y0 = document.body.getBoundingClientRect().top, box = e => { const r = e.getBoundingClientRect(); return [r.top - y0, r.bottom - y0]; };
+  const get = q => $$(q).map(box).filter(([a, b]) => b > a), end = box($('footer'))[1];
+  const atoms = get('.mapbox,.side,.three>div,.bars+.bars,.chart,figure,.who,footer,tr,.bars,.bars>*,.keys>div,.figs>div,.facts>div,.fac,.tags li,#list li,h2,h3,p').filter(([a, b]) => b - a < PH);
+  const heads = get('.sec>header,.sec h3'), force = get('.dhead').map(x => x[0]), out = [0];
+  while (end - out.at(-1) > 2 && out.length < 40) {
+    const from = out.at(-1); let cut = from + PH;
+    const f = force.find(y => y > from + 1 && y < cut);
+    if (f) cut = f; else if (cut >= end) cut = end; else for (let moved = true; moved;) {
+      moved = false;
+      for (const [a, b] of atoms) if (a < cut - .5 && b > cut + .5 && a > from + 1) { cut = a; moved = true; }
+      for (const [a, b] of heads) if (b <= cut + 1 && b > cut - 24 && a > from + 1) { cut = a; moved = true; }
+    }
+    out.push(cut);
+  }
+  return out;
+}
+async function makePdf() {
+  const b = $('#pdf'), label = b.textContent, top = scrollY; b.disabled = true; b.textContent = '만드는 중';
+  const wait = document.createElement('div'); wait.id = 'making'; wait.setAttribute('role', 'status'); wait.textContent = 'PDF를 만들고 있습니다'; document.body.append(wait);
+  try {
+    if (!window.html2canvas) await script('https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.8/dist/html2canvas-pro.min.js');
+    if (!window.jspdf) await script('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+    const name = fileName(); printOn(); scrollTo({ top: 0, behavior: 'instant' }); await ready(); await document.fonts.ready;
+    // 그림으로 찍을 때 차트·약도의 색이 빠지지 않도록 계산된 모양을 직접 적어 준다
+    const P = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'fill-opacity', 'stroke-opacity', 'font-size', 'font-weight', 'font-family', 'text-anchor', 'dominant-baseline', 'paint-order', 'display'];
+    const look = $$('svg *').map(e => { const c = getComputedStyle(e); return P.map(p => `${p}:${c.getPropertyValue(p)}`).join(';'); });
+    const ys = cuts(), doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
+    for (let i = 0; i < ys.length - 1; i++) {
+      wait.textContent = `PDF를 만들고 있습니다 (${i + 1}/${ys.length - 1})`;
+      const h = ys[i + 1] - ys[i];
+      const c = await window.html2canvas(document.body, { x: 0, y: ys[i], width: PW, height: h, windowWidth: 1000, windowHeight: 1200, scale: 2, useCORS: true, backgroundColor: '#fff', logging: false, ignoreElements: e => e.id === 'making',
+        onclone: d => [...d.querySelectorAll('svg *')].forEach((e, k) => { if (look[k]) e.style.cssText += ';' + look[k]; }) });
+      if (i) doc.addPage();
+      doc.addImage(c.toDataURL('image/jpeg', .88), 'JPEG', 10, 11, 190, h * 190 / PW); c.width = 0;
+    }
+    doc.save(name + '.pdf');
+  } catch (err) { console.warn('PDF 만들기 실패', err); $('#pdfhelp').showModal(); }
+  finally { printOff(); wait.remove(); b.disabled = false; b.textContent = label; scrollTo({ top, behavior: 'instant' }); }
+}
+addEventListener('beforeprint', printOn);
+const fileName = () => ['세종시 아파트 TOP10', DIR.find(a => a.seq === S.pick)?.name || S.dong, TYPE[S.type], S.shown?.to].filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '');
+$('#print').onclick = () => doPrint(document.title);
+$('#pdf').onclick = makePdf;
+$('#pdfhelp').onclose = e => { if (e.target.returnValue === 'ok') doPrint(fileName()); e.target.returnValue = ''; };
 
 /* 약도: OpenStreetMap 실제 도로·건물로 그린 그림 */
 async function sketch() {

@@ -8,7 +8,7 @@
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?mxricy11">
+<link rel="stylesheet" href="style.css?mxrirs8n">
 </head>
 <body>
 <header class="top">
@@ -35,11 +35,19 @@
       <button id="next" aria-label="다음 기간">›</button>
       <div id="cal" role="dialog" aria-label="날짜 선택" hidden></div>
     </div>
+    <i class="br"></i>
+    <div class="seg" id="scope" role="group" aria-label="지역 구분">
+      <button data-v="all">전체</button><button data-v="dong">동별</button><button data-v="apt">단지별</button>
+    </div>
     <div class="seg small" id="sort" role="group" aria-label="정렬 기준">
       <button data-v="price">금액순</button><button data-v="unit">평당가순</button><button data-v="count">거래량순</button>
     </div>
+    <div class="out"><button id="print">인쇄</button><button id="pdf">PDF 다운로드</button></div>
+    <div class="chips" id="dongs" role="group" aria-label="동 선택" hidden></div>
+    <div class="chips" id="danjis" role="group" aria-label="단지 선택" hidden></div>
   </div>
 
+  <p id="pmeta"></p>
   <section class="board" aria-label="TOP10">
     <div class="rank">
       <p class="sum" id="sum" aria-live="polite"></p>
@@ -68,10 +76,11 @@
   </div>
   <div class="wrap src" id="src"></div>
 </footer>
+<dialog id="pdfhelp"><h3>PDF로 저장하기</h3><p>이 기기에서는 파일을 바로 만들지 못했습니다. 다음에 열리는 인쇄 창에서 프린터(대상)를 <b>PDF로 저장</b>으로 고른 뒤 저장을 누르세요.</p><p class="mute">카카오톡처럼 앱 안에서 연 화면에서는 저장이 안 될 수 있습니다. 그럴 때는 크롬이나 사파리에서 열어 주세요.</p><form method="dialog"><button value="">취소</button><button value="ok" class="go">인쇄 창 열기</button></form></dialog>
 <div id="tip" role="status" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="core.js?mxricy11"></script>
-<script src="static-api.js?mxricy11"></script>
-<script src="app.js?mxricy11"></script>
+<script src="core.js?mxrirs8n"></script>
+<script src="static-api.js?mxrirs8n"></script>
+<script src="app.js?mxrirs8n"></script>
 </body>
 </html>

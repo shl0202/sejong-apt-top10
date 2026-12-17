@@ -298,6 +298,7 @@ else http.createServer(async (req, res) => {
   const send = (code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
   try {
     if (u.pathname === '/api/top') return send(200, await top(q));
+    if (u.pathname === '/api/apts') { const seqs = new Set((await range(addMonths(kst(), -HISTORY_MONTHS + 1).slice(0, 8) + '01', kst())).map(d => d.seq)); return send(200, [...seqs].map(s => { const a = apts.get(s), l = locate(a); return { seq: s, name: a.name, umd: a.umd, built: a.built, lat: l?.y, lon: l?.x, exact: l?.exact }; })); }
     if (u.pathname === '/api/apt') return send(200, await detail(q.seq));
     if (u.pathname === '/api/commerce') { const r = [300, 500, 1000].includes(+q.r) ? +q.r : 500, y = +q.lat, x = +q.lon; if (!(y > SEJONG[0] && y < SEJONG[1] && x > SEJONG[2] && x < SEJONG[3])) return send(400, { error: '위치가 올바르지 않습니다.' }); return send(200, commerce(y, x, r)); }
     if (u.pathname === '/api/office') return send(200, readJson(path.join(ROOT, 'data/office-area.json')));
