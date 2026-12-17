@@ -10,7 +10,7 @@ const write = (f, o) => { const p = path.join(OUT, f); fs.mkdirSync(path.dirname
   const details = []; for (let i = 0; i < seqs.length; i += 4) { details.push(...await Promise.all(seqs.slice(i, i + 4).map(S.detail))); if (i % 40 === 0) console.log(`단지 ${i}/${seqs.length}`); }
   const bad = details.filter(d => d.ledgerError).length; if (bad > 10) throw new Error(`건축물대장을 ${bad}곳에서 받지 못했습니다. 잠시 후 다시 실행해 주세요.`);
   fs.rmSync(OUT, { recursive: true, force: true });
-  for (const f of ['app.js', 'core.js', 'style.css', 'logo.svg']) fs.cpSync(path.join(ROOT, 'public', f), path.join(OUT, f));
+  fs.cpSync(path.join(ROOT, 'public'), OUT, { recursive: true });
   const v = Date.now().toString(36);
   write('index.html', fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8').replace('<script src="app.js"></script>', `<script src="core.js?${v}"></script>\n<script src="static-api.js?${v}"></script>\n<script src="app.js?${v}"></script>`).replace('href="style.css"', `href="style.css?${v}"`));
   const no = new Map(seqs.map((s, i) => [s, i])), T = { sale: 0, jeonse: 1, wolse: 2 }, months = core.groupBy(all, d => d.date.slice(0, 7).replace('-', ''));

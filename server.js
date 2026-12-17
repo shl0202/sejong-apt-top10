@@ -290,7 +290,7 @@ async function detail(seq) {
 }
 
 /* ───────── 웹 서버 ───────── */
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const PUB = path.join(ROOT, 'public');
 if (require.main !== module) module.exports = { range, detail, apts, locate, kst, HISTORY_MONTHS };
 else http.createServer(async (req, res) => {
