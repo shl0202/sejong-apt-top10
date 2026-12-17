@@ -19,6 +19,8 @@ const S = { type: 'sale', mode: 'month', sort: 'price', base: null, from: null, 
 const tiles = m => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
 const mk = (el, o = {}) => { const m = L.map(el, { scrollWheelZoom: false, ...o }); m.attributionControl.setPrefix(false); tiles(m); return m; };
 const pin = (txt, cls, size) => L.divIcon({ className: '', html: `<div class="pin ${cls}">${esc(txt)}</div>`, iconSize: [size, size] });
+// 보고 있는 단지: 끝이 그 자리를 가리키는 핀에 집 그림
+const homePin = () => L.divIcon({ className: '', iconSize: [44, 56], iconAnchor: [22, 54], popupAnchor: [0, -36], html: '<svg width="44" height="56" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 54C17 43 4 35 4 21a18 18 0 0 1 36 0c0 14-13 22-18 33z" fill="#13244a" stroke="#e0bb6c" stroke-width="3" stroke-linejoin="round"/><path d="M12 21.500 22 13l10 8.500" fill="none" stroke="#e0bb6c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 22.500 22 16.500l7 6V30H24.500V25h-5v5H15z" fill="#e0bb6c"/></svg>' });
 const map = mk('map', { scrollWheelZoom: true }).setView([36.495, 127.265], 13);
 const topLayer = L.layerGroup().addTo(map);
 function drawTop(fly) {
@@ -27,7 +29,7 @@ function drawTop(fly) {
   const one = S.pick && DIR.find(a => a.seq === S.pick), items = one ? [S.top.list[0] || one] : S.top.list;
   items.forEach((a, i) => {
     if (a.lat == null) return; const on = a.seq === S.seq;
-    const m = L.marker([a.lat, a.lon], { icon: pin(one ? '집' : i + 1, on ? 'on' : '', on ? 40 : 28), zIndexOffset: on ? 1000 : 0, title: a.name, alt: one ? a.name : `${i + 1}위 ${a.name}` }).addTo(topLayer);
+    const m = L.marker([a.lat, a.lon], { icon: one ? homePin() : pin(i + 1, on ? 'on' : '', on ? 40 : 28), zIndexOffset: on ? 1000 : 0, title: a.name, alt: one ? a.name : `${i + 1}위 ${a.name}` }).addTo(topLayer);
     m.bindPopup(`<b>${esc(a.name)}</b><br>${esc(a.umd)}${a.exact ? '' : ' (대략적 위치)'}${a.best ? `<br>${TYPE[S.type]} ${price(a.best)}` : ''}`, { offset: [0, on ? -12 : -6] });
     m.on('click', () => select(a.seq)); if (on) cur = { m, a };
   });
@@ -241,7 +243,7 @@ function infraUI(a) {
   imap?.remove(); imap = mk('imap').setView([a.lat, a.lon], 15); const layer = L.layerGroup().addTo(imap);
   const show = k => {
     const i = a.infra[k]; $$('.fac[data-k]', G).forEach(b => b.setAttribute('aria-pressed', +b.dataset.k === k)); layer.clearLayers();
-    L.marker([a.lat, a.lon], { icon: pin('집', 'on', 40), title: a.name, zIndexOffset: 500 }).addTo(layer);
+    L.marker([a.lat, a.lon], { icon: homePin(), title: a.name, zIndexOffset: 500 }).addTo(layer);
     i.items.forEach((p, n) => L.marker([p.y, p.x], { icon: pin(n + 1, 'poi', 28) }).addTo(layer).bindTooltip(`${esc(p.n)} ${meters(p.d)}`));
     imap.fitBounds([[a.lat, a.lon], ...i.items.map(p => [p.y, p.x])], { padding: [38, 38], maxZoom: 17 });
     $('#infra .side ol').innerHTML = i.items.map((p, n) => `<li><b>${n + 1}. ${esc(p.n)}</b><span class="n">${meters(p.d)}${p.d <= 2500 ? ` · 도보 ${p.walk}분` : ''}</span></li>`).join('') + `<li><span>반경 ${meters(i.radius)} 안 ${esc(i.name)}</span><span>총 ${nf(i.count)}곳</span></li>`;
@@ -269,7 +271,7 @@ async function bizUI(a, r) {
   $('#crad').onclick = e => { if (e.target.dataset.v) bizUI(a, +e.target.dataset.v); }; cmap?.remove(); cmap = null; if (!c.total) return;
   cmap = mk('cmap', { preferCanvas: true }); cmap.fitBounds(L.latLng(a.lat, a.lon).toBounds(r * 2), { padding: [6, 6] }); L.circle([a.lat, a.lon], { radius: r, color: '#141b2d', weight: 1.5, fill: false, interactive: false }).addTo(cmap); const lay = L.layerGroup().addTo(cmap);
   const dots = f => { lay.clearLayers(); const g = new Map(); c.stores.filter(s => !f || s[1] === f).forEach(s => { const k = `${s[6]},${s[7]}`; (g.get(k) || g.set(k, []).get(k)).push(s); }); // 같은 건물의 점포는 한 원으로, 면적을 점포 수에 비례
-    g.forEach(v => L.circleMarker([v[0][6], v[0][7]], { radius: Math.min(22, 3.5 + Math.sqrt(v.length) * 1.5), color: '#fff', weight: 1.5, fillColor: '#2a4279', fillOpacity: .72 }).addTo(lay).bindTooltip(`${esc(v[0][3])}<br>${v.length}곳: ${esc(v.slice(0, 3).map(s => s[0]).join(', '))}${v.length > 3 ? ' 외' : ''}`)); L.marker([a.lat, a.lon], { icon: pin('집', 'on', 40), interactive: false }).addTo(lay); };
+    g.forEach(v => L.circleMarker([v[0][6], v[0][7]], { radius: Math.min(22, 3.5 + Math.sqrt(v.length) * 1.5), color: '#fff', weight: 1.5, fillColor: '#2a4279', fillOpacity: .72 }).addTo(lay).bindTooltip(`${esc(v[0][3])}<br>${v.length}곳: ${esc(v.slice(0, 3).map(s => s[0]).join(', '))}${v.length > 3 ? ' 외' : ''}`)); L.marker([a.lat, a.lon], { icon: homePin(), interactive: false }).addTo(lay); };
   dots(''); $('#cfil').onchange = e => dots(e.target.value);
   let lim = 10; const list = () => { const q = $('#sq').value.trim().toLowerCase(), f = $('#sc').value, m = c.stores.filter(s => (!f || s[1] === f) && (!q || `${s[0]} ${s[2]} ${s[3]}`.toLowerCase().includes(q)));
     $('#slist').innerHTML = m.length ? `<table><thead><tr><th>상호</th><th>업종</th><th class="hide-s">주소</th><th class="r hide-s">층</th><th class="r">거리</th></tr></thead><tbody>${m.slice(0, lim).map(s => `<tr><td><b>${esc(s[0])}</b></td><td>${esc(s[2])}</td><td class="hide-s mute">${esc(s[3])}</td><td class="r hide-s">${esc(s[4] || '-')}</td><td class="r">${meters(s[5])}</td></tr>`).join('')}</tbody></table>${m.length > lim ? `<button class="more">더 보기 (${nf(m.length - lim)}곳)</button>` : ''}` : '<p class="mute">조건에 맞는 점포가 없습니다.</p>'; const b = $('#slist .more'); if (b) b.onclick = () => { lim += 30; list(); }; };
