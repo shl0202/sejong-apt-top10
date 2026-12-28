@@ -56,11 +56,13 @@ function cached(key, ttl, load) {
   const f = path.join(CACHE, key + '.json');
   let old; try { old = readJson(f); } catch { try { old = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data/seed', key + '.json.gz')))); } catch {} }
   if (old && Date.now() - old.at < ttl) return Promise.resolve(old.data);
+  // 공개 페이지를 만들 때는 옛 거래 자료를 최신인 것처럼 쓰지 않는다
+  const strict = process.env.FRESH === '1' && /^(trade|rent)-/.test(key);
   const p = load().then(data => { fs.writeFileSync(f, JSON.stringify({ at: Date.now(), data })); return data; })
-    .catch(e => { if (old) return old.data; throw e; }).finally(() => inflight.delete(key));
+    .catch(e => { if (old && !strict) return old.data; throw e; }).finally(() => inflight.delete(key));
   inflight.set(key, p);
   // 갱신이 오래 걸리면 이전 자료를 먼저 보여주고 갱신은 뒤에서 계속한다
-  return old ? Promise.race([p, new Promise(res => setTimeout(res, 12000, old.data))]) : p;
+  return old && !strict ? Promise.race([p, new Promise(res => setTimeout(res, 12000, old.data))]) : p;
 }
 
 /* ───────── 정적 데이터 (상가·시설) ───────── */

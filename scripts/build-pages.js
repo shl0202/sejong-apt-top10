@@ -1,5 +1,6 @@
 // 서버 없이 열리는 공개용 웹페이지를 docs/ 에 만듭니다 (GitHub Pages).  실행: node scripts/build-pages.js
 const fs = require('fs'), path = require('path');
+process.env.FRESH = '1'; // 거래 자료를 새로 받지 못하면 만들지 않고 중단
 const S = require('../server.js'), core = require('../public/core.js');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'docs');
 const write = (f, o) => { const p = path.join(OUT, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof o === 'string' ? o : JSON.stringify(o)); };
